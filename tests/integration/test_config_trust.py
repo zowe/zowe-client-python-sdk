@@ -53,19 +53,17 @@ def isolated_home():
 
 @pytest.fixture
 def trust_env(isolated_home):
-    """Create a fresh project dir (outside home, so untrusted) with a team config and an empty CLI home per test."""
+    """Create an untrusted working directory with a team config and an empty CLI home per test."""
     root, home, cli_home = isolated_home["root"], isolated_home["home"], isolated_home["cli_home"]
     project = os.path.join(root, "project")
-    elsewhere = os.path.join(root, "elsewhere")
     shutil.rmtree(cli_home, ignore_errors=True)
     shutil.rmtree(project, ignore_errors=True)
-    for d in (cli_home, project, elsewhere):
+    for d in (cli_home, project):
         os.makedirs(d, exist_ok=True)
     with open(os.path.join(project, "zowe.config.json"), "w", encoding="utf-8") as fp:
         json.dump(TEAM_CONFIG, fp)
 
-    # autodiscovery starts from CURRENT_DIR; trust also special-cases os.getcwd(), so use another cwd
-    with mock.patch.object(config_file, "CURRENT_DIR", project), mock.patch("os.getcwd", return_value=elsewhere):
+    with mock.patch.object(config_file, "CURRENT_DIR", project), mock.patch("os.getcwd", return_value=project):
         yield {"root": root, "home": home, "cli_home": cli_home, "project": project}
 
 
@@ -79,20 +77,23 @@ def _autodiscovered_dir(trust_prompt_fn=None):
     return cfg.location
 
 
-def test_untrusted_config_is_not_loaded(trust_env):
-    """A config outside the home directory that is not trusted is skipped."""
+def test_untrusted_config_in_current_directory_is_skipped(trust_env):
+    """A config in the current working directory is skipped until the directory is trusted."""
     assert _autodiscovered_dir() is None
 
 
-def test_config_inside_home_is_trusted(trust_env):
-    """A config inside the user's home directory is trusted automatically."""
+def test_untrusted_config_inside_home_is_skipped(trust_env):
+    """A config inside the user's home directory is skipped until the directory is trusted."""
     home_project = os.path.join(trust_env["home"], "project")
     os.makedirs(home_project)
     with open(os.path.join(home_project, "zowe.config.json"), "w", encoding="utf-8") as fp:
         json.dump(TEAM_CONFIG, fp)
 
     with mock.patch.object(config_file, "CURRENT_DIR", home_project):
-        assert _autodiscovered_dir() == home_project
+        assert _autodiscovered_dir() is None
+        prompt_fn = mock.Mock(return_value=True)
+        assert _autodiscovered_dir(trust_prompt_fn=prompt_fn) == home_project
+        prompt_fn.assert_called_once_with(home_project)
 
 
 def test_config_loaded_after_trusting_directory(trust_env):

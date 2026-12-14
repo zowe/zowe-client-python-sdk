@@ -120,15 +120,24 @@ class TestTrustedConfigManager(TestCase):
         with mock.patch.dict(os.environ, {ZoweConfigEnvVar.ALLOW_UNTRUSTED_DIRS: "1"}):
             self.assertTrue(self.manager.is_dir_trusted(self.outside_dir))
 
-    def test_is_dir_trusted_current_directory(self):
-        """Test that the current working directory is trusted"""
+    def test_current_working_directory_requires_trust(self):
+        """A config in the current working directory still requires trust."""
         self.fs.create_dir(self.outside_dir)
         os.chdir(self.outside_dir)
-        self.assertTrue(self.manager.is_dir_trusted(self.outside_dir))
+        self.assertFalse(self.manager.is_dir_trusted(self.outside_dir))
+        prompt_fn = mock.Mock(return_value=True)
+        self.assertTrue(self.manager.is_dir_trusted(self.outside_dir, prompt_fn))
+        prompt_fn.assert_called_once_with(self.outside_dir)
 
-    def test_is_dir_trusted_inside_home(self):
-        """Test that directories inside the home directory are trusted"""
-        self.assertTrue(self.manager.is_dir_trusted(os.path.join(os.path.expanduser("~"), "project")))
+    def test_home_and_subdirectories_require_trust(self):
+        """The home directory and its subdirectories still require trust."""
+        home = os.path.expanduser("~")
+        for directory in (home, os.path.join(home, "project")):
+            with self.subTest(directory=directory):
+                self.assertFalse(self.manager.is_dir_trusted(directory))
+                prompt_fn = mock.Mock(return_value=True)
+                self.assertTrue(self.manager.is_dir_trusted(directory, prompt_fn))
+                prompt_fn.assert_called_once_with(directory)
 
     def test_is_dir_trusted_home_symlink_to_outside(self):
         """Test that a symlink inside home pointing outside it is not trusted"""
@@ -158,8 +167,9 @@ class TestTrustedConfigManager(TestCase):
 
     def test_is_dir_trusted_prompt_fn_not_called_when_trusted(self):
         """Test that prompt_fn is not called for a directory that is already trusted"""
+        self._write_settings({"trustedProjectDirs": [self.outside_dir]})
         prompt_fn = mock.Mock()
-        self.assertTrue(self.manager.is_dir_trusted(os.path.join(os.path.expanduser("~"), "project"), prompt_fn))
+        self.assertTrue(self.manager.is_dir_trusted(self.outside_dir, prompt_fn))
         prompt_fn.assert_not_called()
 
     def test_list_trusted_no_settings_file(self):
