@@ -18,7 +18,7 @@ permissions:
 jobs:
   update-project:
     name: Move project item
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: zowe-actions/shared-actions/project-move-item@a4765a33088e2b4e6739d58e512148baccb8ea4a # main
         if: ${{ github.event.issue && fromJSON(env.ISSUE_STATUSES)[github.event.label.name] }}
