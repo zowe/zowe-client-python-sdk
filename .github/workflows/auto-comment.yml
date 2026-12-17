@@ -11,10 +11,10 @@ jobs:
     name: Process Label Action
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Process Label Action
-        uses: dessant/label-actions@v4
+        uses: dessant/label-actions@65225c179d3b2502f6eda7b3d15101a3f412366b # v5
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           config-path: '.github/label-actions.yml'

@@ -13,21 +13,21 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
 
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
     - name: Check Python Vulnerabilities
-      uses: pypa/gh-action-pip-audit@v1.1.0
+      uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
       with:
         inputs: requirements.txt docs/requirements.txt
 
     - name: Check Secrets SDK Vulnerabilities
-      uses: actions-rust-lang/audit@v1
+      uses: actions-rust-lang/audit@72c09e02f132669d52284a3323acdb503cfc1a24 # v1
       with:
         denyWarnings: true
         ignore: RUSTSEC-2024-0370,RUSTSEC-2024-0429
