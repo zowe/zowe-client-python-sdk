@@ -122,18 +122,22 @@ class TestSdkApiClass(TestCase):
         token_props = {**self.token_props, "tokenType": session_constants.TOKEN_TYPE_APIML}
         self.assertTrue(SdkApi(token_props, self.default_url)._is_using_apiml())
 
-    def test_encode_uri_path_for_zos_leaves_zosmf_path_unchanged(self):
-        """None of the documented z/OS resource special characters require encoding for z/OSMF."""
+    def test_encode_uri_path_for_zos_leaves_other_special_characters_unchanged(self):
+        """The z/OS resource special characters other than '#' and '?' do not require encoding."""
         sdk_api = SdkApi(self.basic_props, self.default_url)
 
-        self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS#NAME$HERE"), "MY.DS#NAME$HERE")
+        self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS@NAME$HERE(MBR)"), "MY.DS@NAME$HERE(MBR)")
         self.assertEqual(sdk_api._encode_uri_path_for_zos("JOB$0010/JOB00010"), "JOB$0010/JOB00010")
 
-    def test_encode_uri_path_for_zos_encodes_hash_for_apiml(self):
-        """API-ML rejects a literal '#' with an HTTP 400 error unless it is encoded."""
-        sdk_api = SdkApi({**self.basic_props, "basePath": "/api/v1"}, self.default_url)
+    def test_encode_uri_path_for_zos_encodes_hash(self):
+        """A literal '#' starts a URI fragment, so it must be encoded on direct and API-ML sessions alike."""
+        direct_api = SdkApi(self.basic_props, self.default_url)
+        apiml_api = SdkApi({**self.basic_props, "basePath": "/api/v1"}, self.default_url)
 
-        self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS#NAME$HERE"), "MY.DS%23NAME$HERE")
+        for sdk_api in (direct_api, apiml_api):
+            self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS#NAME$HERE"), "MY.DS%23NAME$HERE")
+            self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.#PDS(#MBR#1)"), "MY.%23PDS(%23MBR%231)")
+            self.assertEqual(sdk_api._encode_uri_path_for_zos("JOB#0010/JOB00010"), "JOB%230010/JOB00010")
 
     def test_encode_uri_path_for_zos_encodes_question_mark(self):
         """A literal '?' must be encoded so the name is parsed as a single path value, not a query string."""
@@ -169,8 +173,9 @@ class TestSdkApiClass(TestCase):
         self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/a%b"), "u/a%25b")
         self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/a+b"), "u/a%2Bb")
         self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/f?x=1"), "u/f%3Fx=1")
+        self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/a#b/c#"), "u/a%23b/c%23")
         # API-ML characters stay unencoded on a direct z/OSMF connection
-        self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/a#b;c"), "u/a#b;c")
+        self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/a;b[c]"), "u/a;b[c]")
 
     def test_encode_uri_path_for_uss_encodes_apiml_characters(self):
         """API-ML rejects these characters with an HTTP 400 unless they are encoded."""
@@ -212,6 +217,13 @@ class TestSdkApiClass(TestCase):
 
         self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS%23NAME$HERE"), "MY.DS%23NAME$HERE")
         self.assertEqual(sdk_api._encode_uri_path_for_zos("X%3Ffsname=Y"), "X%3Ffsname=Y")
+
+    def test_encode_uri_path_encodes_hash_in_encoded_path(self):
+        """A raw '#' beside caller-encoded sequences is still encoded, and the existing sequences are kept."""
+        sdk_api = SdkApi(self.basic_props, self.default_url)
+
+        self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.%23PDS(A#B)"), "MY.%23PDS(A%23B)")
+        self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/my%20dir/a#b"), "u/my%20dir/a%23b")
 
     def test_encode_uri_path_for_zos_resolves_dot_segments_in_encoded_path(self):
         """An already-encoded z/OS path is still normalized against the service root."""
