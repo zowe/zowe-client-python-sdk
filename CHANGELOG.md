@@ -2,6 +2,14 @@
 
 All notable changes to the Zowe Client Python SDK will be documented in this file.
 
+## Recent Changes
+
+### Enhancements
+
+### Bug Fixes
+
+- Fixed an issue where requests for data sets, members, jobs, and USS files with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. The `#` character is now encoded for every session, not only when connecting through API ML. [#423](https://github.com/zowe/zowe-client-python-sdk/pull/423)
+
 ## `1.0.0-dev28`
 
 ### Enhancements
