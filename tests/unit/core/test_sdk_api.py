@@ -218,6 +218,13 @@ class TestSdkApiClass(TestCase):
         self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.DS%23NAME$HERE"), "MY.DS%23NAME$HERE")
         self.assertEqual(sdk_api._encode_uri_path_for_zos("X%3Ffsname=Y"), "X%3Ffsname=Y")
 
+    def test_encode_uri_path_encodes_hash_in_encoded_path(self):
+        """A raw '#' beside caller-encoded sequences is still encoded, and the existing sequences are kept."""
+        sdk_api = SdkApi(self.basic_props, self.default_url)
+
+        self.assertEqual(sdk_api._encode_uri_path_for_zos("MY.%23PDS(A#B)"), "MY.%23PDS(A%23B)")
+        self.assertEqual(sdk_api._encode_uri_path_for_uss("/u/my%20dir/a#b"), "u/my%20dir/a%23b")
+
     def test_encode_uri_path_for_zos_resolves_dot_segments_in_encoded_path(self):
         """An already-encoded z/OS path is still normalized against the service root."""
         sdk_api = SdkApi(self.basic_props, self.default_url)

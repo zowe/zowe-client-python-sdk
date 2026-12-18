@@ -179,7 +179,9 @@ class SdkApi:
         characters require encoding.
 
         A path that is already percent-encoded is normalized but not encoded a second time, so
-        that a caller-encoded "%23" is not turned into "%2523".
+        that a caller-encoded "%23" is not turned into "%2523". A literal "#" in such a path is
+        still encoded, because a name that is joined from an encoded and an unencoded part, such
+        as an encoded data set name and a member name, would otherwise keep its "#".
 
         Parameters
         ----------
@@ -194,7 +196,8 @@ class SdkApi:
         # Normalizing against root collapses ".." segments without escaping the service path
         normalized = posixpath.normpath("/" + zos_uri_path).lstrip("/")
         if self._is_uri_encoded(normalized):
-            return normalized
+            # A raw "#" is never part of an encoded sequence, so encoding it cannot encode anything twice
+            return normalized.replace("#", "%23")
         return normalized.replace("?", "%3F").replace("#", "%23")
 
     def _encode_uri_path_for_uss(self, uss_uri_path: str) -> str:
@@ -206,9 +209,10 @@ class SdkApi:
         as %2F, since encoded slashes are expected to be rejected in future.
 
         A path that is already percent-encoded is normalized and validated but not encoded a
-        second time, so that a caller-encoded "%20" is not turned into "%2520". A file name
-        containing a literal percent sign followed by two hex digits is indistinguishable from
-        an encoded path, so such a name must be passed already encoded.
+        second time, so that a caller-encoded "%20" is not turned into "%2520". A literal "#" in
+        such a path is still encoded. A file name containing a literal percent sign followed by
+        two hex digits is indistinguishable from an encoded path, so such a name must be passed
+        already encoded.
 
         Parameters
         ----------
@@ -245,7 +249,8 @@ class SdkApi:
                 "or 500 error code. This request was not sent."
             )
         if self._is_uri_encoded(normalized):
-            return normalized
+            # A raw "#" is never part of an encoded sequence, so encoding it cannot encode anything twice
+            return normalized.replace("#", "%23")
 
         encode_for_apiml = self._is_using_apiml()
         encoded_path = []
