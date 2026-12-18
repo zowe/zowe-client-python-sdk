@@ -20,12 +20,13 @@ from .request_handler import RequestHandler
 from .session import ISession, Session
 from typing import Any, Optional, Type
 
-_USS_CHARS_TO_ENCODE = {" ": "%20", "%": "%25", "+": "%2B", "?": "%3F"}
+# Characters that are encoded for every session.
+# A "#" starts the fragment of a URI, so an unencoded "#" ends the request path.
+_USS_CHARS_TO_ENCODE = {" ": "%20", "#": "%23", "%": "%25", "+": "%2B", "?": "%3F"}
 
 # Characters that API-ML rejects with an HTTP 400 unless they are encoded.
 # None of these are encoded for a direct z/OSMF connection.
 _APIML_CHARS_TO_ENCODE = {
-    "#": "%23",
     ";": "%3B",
     "<": "%3C",
     ">": "%3E",
@@ -172,10 +173,10 @@ class SdkApi:
         Dot-segments are resolved against the service root so a caller-supplied name such as
         "../../restjobs/jobs/OTHER" always resolves to a path under the intended resource. A
         literal "?" is always percent-encoded so a name such as "X?fsname=Y" is parsed as a
-        single path value rather than a path followed by query parameters. None of the other
-        documented z/OS resource naming special characters require encoding to be processed
-        successfully by z/OSMF. API-ML rejects a literal "#" with an HTTP 400 error unless it is
-        encoded, so it is also adjusted here when routed through API-ML.
+        single path value rather than a path followed by query parameters. A literal "#" is
+        always percent-encoded as well, because it starts the fragment of a URI and an unencoded
+        "#" ends the request path. None of the other documented z/OS resource naming special
+        characters require encoding.
 
         A path that is already percent-encoded is normalized but not encoded a second time, so
         that a caller-encoded "%23" is not turned into "%2523".
@@ -188,17 +189,13 @@ class SdkApi:
         Returns
         -------
         str
-            The normalized path, with "?" always encoded and "#" encoded when the session is
-            routed through API-ML
+            The normalized path, with "?" and "#" encoded
         """
         # Normalizing against root collapses ".." segments without escaping the service path
         normalized = posixpath.normpath("/" + zos_uri_path).lstrip("/")
         if self._is_uri_encoded(normalized):
             return normalized
-        encoded = normalized.replace("?", "%3F")
-        if self._is_using_apiml():
-            encoded = encoded.replace("#", "%23")
-        return encoded
+        return normalized.replace("?", "%3F").replace("#", "%23")
 
     def _encode_uri_path_for_uss(self, uss_uri_path: str) -> str:
         """
