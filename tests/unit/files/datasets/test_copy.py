@@ -43,6 +43,18 @@ class TestCopyClass(TestCase):
             Files(self.test_profile).copy_data_set_or_member(**test_case)
         self.assertEqual(str(e_info.exception), "Invalid value for enq.")
 
+    def test_copy_data_set_or_member_encodes_hash_in_combined_path(self):
+        """A '#' in the member name is encoded even when the data set name was passed already encoded."""
+        files = Files(self.test_profile)
+        files.ds.request_handler.perform_request = mock.Mock()
+
+        files.copy_data_set_or_member(
+            from_dataset_name="MY.OLD.DSN", to_dataset_name="MY.%23PDS", from_member_name="A#B", to_member_name="A#B"
+        )
+
+        request_args = files.ds.request_handler.perform_request.call_args[0][1]
+        self.assertEqual(request_args["url"], "https://mock-url.com:443/zosmf/restfiles/ds/MY.%23PDS(A%23B)")
+
     @mock.patch("requests.Session.send")
     def test_copy_data_set_or_member(self, mock_send_request):
         """Test copying a data set or member sends a request"""
