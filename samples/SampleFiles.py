@@ -15,8 +15,7 @@ for ds in datasets:
     print(ds["dsname"])
 
 # -----------------------------------------------------
-# Now try the uss side... Not in the SDK in GitHub yet
-
+# Now try the uss side
 # -----------------------------------------------------
 print("...files in /etc\n")
 my_file_list = my_files.uss.list("/etc")
@@ -28,5 +27,5 @@ for file in files:
 # Get the content of one of the files.
 # -----------------------------------------------------
 print("...content of a file\n")
-my_file_content = my_files.uss.get_content("/z/tm891807/file.txt")
+my_file_content = my_files.uss.retrieve_content("/z/tm891807/file.txt")
 print(my_file_content)

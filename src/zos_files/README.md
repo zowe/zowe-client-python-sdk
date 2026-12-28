@@ -10,17 +10,29 @@ Examples
 
 ```
 from zowe.core_for_zowe_sdk import ProfileManager
-from zowe.zos_files_for_zowe_sdk import Files
+from zowe.zos_files_for_zowe_sdk import DatasetOption, Files
 
 profile = ProfileManager().load(profile_name="zosmf")
 files_info = Files(profile)
 
-print(files_info.create_data_set("DATASETNAME", options={
-    "primary": 10,
-    "secondary": 1,
-    "alcunit": "TRK",
-    "lrecl": 80
-}))
+files_info.ds.create("DATASETNAME", options=DatasetOption(
+    primary=10,
+    secondary=1,
+    alcunit="TRK",
+    lrecl=80
+))
+```
+
+<strong>Read the content of a dataset</strong>  
+
+```
+from zowe.core_for_zowe_sdk import ProfileManager
+from zowe.zos_files_for_zowe_sdk import Files
+
+profile = ProfileManager().load(profile_name="zosmf")
+
+with Files(profile) as files_info:
+    print(files_info.ds.retrieve_content("ZOWEUSER.PUBLIC.MY.DATASET.JCL(MEMBER)"))
 ```
 
 <strong>Delete a dataset member</strong>  
@@ -32,5 +44,5 @@ from zowe.zos_files_for_zowe_sdk import Files
 profile = ProfileManager().load(profile_name="zosmf")
 
 with Files(profile) as files_info:
-    print(files_info.delete_data_set(dataset_name="ZOWEUSER.PUBLIC.MY.DATASET.JCL", member_name="MEMBER"))
+    files_info.ds.delete(dataset_name="ZOWEUSER.PUBLIC.MY.DATASET.JCL", member_name="MEMBER")
 ```

@@ -153,6 +153,7 @@ Alternatively, you can use an existing Zowe CLI profile instead:
 Currently, the Zowe Python SDK supports the following interfaces:
 
 - Console commands
+- List, read, write, create and delete data sets and USS files
 - z/OSMF Information retrieval
 - Submit job from a dataset
 - Submit job from local file
@@ -176,6 +177,40 @@ result = my_console.issue_command("<command>")
 ```
 
 The result will be a JSON object containing the result from the console command.
+
+## Files
+
+To list data sets matching a pattern
+
+```python
+result = my_files.ds.list("<dataset-pattern>")
+```
+
+To retrieve the content of a data set or member
+
+```python
+content = my_files.ds.retrieve_content("<dataset-name>")
+```
+
+To write to an existing data set
+
+```python
+my_files.ds.write("<dataset-name>", "<data>")
+```
+
+To list and retrieve USS files
+
+```python
+result = my_files.uss.list("<directory-path>")
+content = my_files.uss.retrieve_content("<file-path>")
+```
+
+To download or upload a data set
+
+```python
+my_files.ds.perform_download("<dataset-name>", "<local-file-path>")
+my_files.ds.perform_upload("<local-file-path>", "<dataset-name>")
+```
 
 ## Job
 
