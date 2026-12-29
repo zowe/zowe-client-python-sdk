@@ -8,6 +8,7 @@ All notable changes to the Zowe Client Python SDK will be documented in this fil
 
 ### Bug Fixes
 
+- Fixed `ProfileManager.load` reporting a missing base profile when loading a profile from a config that has no base profile. [#327](https://github.com/zowe/zowe-client-python-sdk/issues/327)
 - Fixed an issue where requests for data sets, members, jobs, and USS files with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. The `#` character is now encoded for every session, not only when connecting through API ML. [#423](https://github.com/zowe/zowe-client-python-sdk/pull/423)
 
 ## `1.0.0-dev28`
