@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import unittest
+import warnings
 from unittest import mock
 
 import json5
@@ -554,6 +555,73 @@ class TestZosmfProfileManager(TestCase):
             prof_manager = ProfileManager()
             prof_manager.config_dir = self.custom_dir
             props: dict = prof_manager.load("non_existent_profile", validate_schema=False)
+
+    def create_manager_from_config(self, extra_profiles=None, extra_defaults=None):
+        """
+        Create a ProfileManager for a config with one zosmf profile plus any extra profiles given.
+        """
+        config = {
+            "profiles": {
+                "sys1": {"type": "zosmf", "properties": {"port": 1443}, "secure": []},
+                **(extra_profiles or {}),
+            },
+            "defaults": {"zosmf": "sys1", **(extra_defaults or {})},
+        }
+        self.fs.create_file(os.path.join(self.custom_dir, "zowe.config.json"), contents=json.dumps(config))
+
+        prof_manager = ProfileManager()
+        prof_manager.config_dir = self.custom_dir
+        return prof_manager
+
+    @mock.patch("logging.Logger.error")
+    @mock.patch("zowe.secrets_for_zowe_sdk.keyring.get_password", return_value=None)
+    def test_no_warning_without_base_profile(self, _get_pass_func, mock_logger_error: mock.MagicMock):
+        """
+        Test that loading a profile from a config without a base profile does not warn.
+        """
+        prof_manager = self.create_manager_from_config()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            by_type = prof_manager.load(profile_type="zosmf", validate_schema=False)
+            by_name = prof_manager.load(profile_name="sys1", validate_schema=False)
+
+        self.assertEqual(by_type, {"port": 1443})
+        self.assertEqual(by_name, {"port": 1443})
+        self.assertEqual([str(w.message) for w in caught], [])
+        mock_logger_error.assert_not_called()
+
+    @mock.patch("zowe.secrets_for_zowe_sdk.keyring.get_password", return_value=None)
+    def test_warning_when_missing_base_profile_is_requested(self, _get_pass_func):
+        """
+        Test that explicitly requesting a base profile that does not exist still warns.
+        """
+        prof_manager = self.create_manager_from_config()
+        with self.assertWarns(custom_warnings.ProfileNotFoundWarning):
+            props = prof_manager.load(profile_type="base", validate_schema=False)
+        self.assertEqual(props, {})
+
+    @mock.patch("zowe.secrets_for_zowe_sdk.keyring.get_password", return_value=None)
+    def test_base_profile_without_default_is_merged(self, _get_pass_func):
+        """
+        Test that a base profile not listed in defaults is still merged.
+        """
+        prof_manager = self.create_manager_from_config(
+            extra_profiles={"shared": {"type": "base", "properties": {"host": "example.com"}}}
+        )
+        props = prof_manager.load(profile_type="zosmf", validate_schema=False)
+        self.assertEqual(props, {"host": "example.com", "port": 1443})
+
+    @mock.patch("zowe.secrets_for_zowe_sdk.keyring.get_password", return_value=None)
+    def test_nested_default_base_profile_is_merged(self, _get_pass_func):
+        """
+        Test that a nested base profile listed in defaults is still merged.
+        """
+        nested = {"profiles": {"base": {"type": "base", "properties": {"host": "example.com"}}}}
+        prof_manager = self.create_manager_from_config(
+            extra_profiles={"group": nested}, extra_defaults={"base": "group.base"}
+        )
+        props = prof_manager.load(profile_type="zosmf", validate_schema=False)
+        self.assertEqual(props, {"host": "example.com", "port": 1443})
 
     @mock.patch("sys.platform", "win32")
     @mock.patch("zowe.core_for_zowe_sdk.CredentialManager._get_credential")

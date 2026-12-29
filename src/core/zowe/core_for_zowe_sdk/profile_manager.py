@@ -497,7 +497,12 @@ class ProfileManager:
         if override_with_env:
             env_var = {**self.get_env(cfg, cfg_schema_dir)}
 
-        if profile_type != BASE_PROFILE:
+        # The base profile is optional, so only load it when one is defined.
+        has_base_profile = BASE_PROFILE in defaults_merged or any(
+            isinstance(profile, dict) and profile.get("type") == BASE_PROFILE for profile in profiles_merged.values()
+        )
+
+        if profile_type != BASE_PROFILE and has_base_profile:
             profile_props = {
                 **self.load(
                     profile_type=BASE_PROFILE,
